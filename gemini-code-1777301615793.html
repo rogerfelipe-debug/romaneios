@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Interativo</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background-color: #eef2f7; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+        }
+        .card { 
+            background: white; 
+            padding: 30px; 
+            border-radius: 12px; 
+            box-shadow: 0 8px 30px rgba(0,0,0,0.08); 
+            width: 90%; 
+            max-width: 800px; 
+            text-align: center;
+        }
+        h2 { color: #2c3e50; margin-bottom: 5px; }
+        #last-update { font-size: 12px; color: #95a5a6; margin-bottom: 20px; }
+        
+        /* Estilo do Botão */
+        .btn-update {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s ease;
+            margin-bottom: 20px;
+        }
+        .btn-update:hover { background-color: #2980b9; }
+        .btn-update:active { transform: scale(0.98); }
+        .btn-update:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+
+        canvas { max-height: 400px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Vendas & Performance</h2>
+    <div id="last-update">Carregando dados...</div>
+    
+    <button class="btn-update" id="btnRefresh" onclick="fetchData()">
+        🔄 Atualizar Agora
+    </button>
+
+    <canvas id="meuGrafico"></canvas>
+</div>
+
+<script>
+    const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQiZaB4kU7GgRcPWD_-QwbfT_keOxHgS3atKnq0dUbM7WVb4sbxp7As5gGtp5tDphUK9C9DtPfeMNI2/pub?output=csv';
+    let chartInstance = null;
+
+    async function fetchData() {
+        const btn = document.getElementById('btnRefresh');
+        const statusText = document.getElementById('last-update');
+        
+        // Feedback visual de carregamento
+        btn.disabled = true;
+        btn.innerText = "⌛ Carregando...";
+
+        try {
+            // Adicionamos um timestamp no final da URL para evitar cache do navegador
+            const cacheBuster = `&t=${new Date().getTime()}`;
+            const response = await fetch(csvUrl + cacheBuster);
+            const data = await response.text();
+            
+            const rows = data.split('\n').filter(row => row.trim() !== '');
+            const labels = [];
+            const values = [];
+
+            for (let i = 1; i < rows.length; i++) {
+                const cols = rows[i].split(',');
+                if (cols.length >= 2) {
+                    labels.push(cols[0].trim());
+                    values.push(parseFloat(cols[1].trim()));
+                }
+            }
+
+            renderChart(labels, values);
+            
+            // Atualiza o horário da última leitura
+            const agora = new Date();
+            statusText.innerText = `Última atualização: ${agora.toLocaleTimeString()}`;
+
+        } catch (error) {
+            console.error("Erro:", error);
+            statusText.innerText = "Erro ao carregar dados.";
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "🔄 Atualizar Agora";
+        }
+    }
+
+    function renderChart(labels, values) {
+        const ctx = document.getElementById('meuGrafico').getContext('2d');
+        if (chartInstance) { chartInstance.destroy(); }
+
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Valores',
+                    data: values,
+                    backgroundColor: '#3498db',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // Inicializa ao abrir
+    fetchData();
+</script>
+
+</body>
+</html>
